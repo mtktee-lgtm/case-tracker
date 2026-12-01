@@ -258,6 +258,24 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
 }
 .act-btn.danger{color:var(--rose-dk);border-color:var(--rose-lt)}
 
+/* ── VOICE ── */
+.voice-card{}
+.btn-voice {
+  width:100%;padding:20px;border-radius:16px;border:2px solid var(--rose);
+  background:var(--rose-lt);color:var(--rose-dk);
+  font-size:18px;font-weight:500;cursor:pointer;
+  font-family:'Prompt','Noto Sans Thai',sans-serif;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  transition:all 0.15s;min-height:64px;user-select:none;
+}
+.btn-voice.listening {
+  background:var(--rose);color:#fff;
+  box-shadow:0 0 0 6px rgba(232,96,122,0.25);
+  animation:pulse 1s infinite;
+}
+@keyframes pulse{0%,100%{box-shadow:0 0 0 6px rgba(232,96,122,0.25)}50%{box-shadow:0 0 0 12px rgba(232,96,122,0.1)}}
+.voice-result{background:var(--bg2);border-radius:12px;padding:14px;margin-top:12px;border:1px solid var(--border2)}
+
 /* ── STAT ITEMS ── */
 .stat-item {
   display:flex;justify-content:space-between;align-items:center;
@@ -449,7 +467,25 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
     <div class="section-hero-icon">✍️</div>
     <div class="section-hero-text">
       <h2>บันทึกเคสใหม่</h2>
-      <p>เลือกประเภท กรอกค่าตอบแทน แล้วกดบันทึก</p>
+      <p>พูดหรือกรอกเองก็ได้</p>
+    </div>
+  </div>
+
+  <!-- VOICE INPUT CARD -->
+  <div class="card voice-card">
+    <div class="card-title"><span class="card-title-icon">🎤</span> พูดบันทึกเคส</div>
+    <p style="font-size:14px;color:var(--fg2);margin-bottom:12px">กดค้างแล้วพูด เช่น <em style="color:var(--rose)">"ปกติ สามพัน"</em> หรือ <em style="color:var(--lilac)">"ออนคอล หกพัน"</em></p>
+    <button id="voice-btn" class="btn-voice" onpointerdown="startVoice()" onpointerup="stopVoice()" onpointercancel="stopVoice()">
+      <span id="voice-icon">🎤</span>
+      <span id="voice-label">กดค้างเพื่อพูด</span>
+    </button>
+    <div id="voice-result" class="voice-result" style="display:none">
+      <div id="voice-text" style="font-size:15px;color:var(--fg);margin-bottom:8px"></div>
+      <div id="voice-parsed" style="font-size:13px;color:var(--fg2)"></div>
+      <div class="btn-row" style="margin-top:10px">
+        <button class="btn btn-primary" id="voice-confirm" onclick="confirmVoice()" style="display:none">✅ บันทึกเลย</button>
+        <button class="btn btn-sec" onclick="cancelVoice()">ยกเลิก</button>
+      </div>
     </div>
   </div>
 
@@ -922,4 +958,170 @@ updateHeader();
 renderOverview();
 renderHistory();
 renderDaily();
+
+// ── VOICE INPUT ──
+let recognition = null;
+let voiceParsed = null;
+
+function initRecognition(){
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR){ showToast('⚠️ เบราว์เซอร์นี้ไม่รองรับการพูด'); return null; }
+  const r = new SR();
+  r.lang = 'th-TH';
+  r.continuous = false;
+  r.interimResults = true;
+  r.maxAlternatives = 3;
+  return r;
+}
+
+function startVoice(){
+  const btn = document.getElementById('voice-btn');
+  const icon = document.getElementById('voice-icon');
+  const label = document.getElementById('voice-label');
+  const resultBox = document.getElementById('voice-result');
+  const textEl = document.getElementById('voice-text');
+  const parsedEl = document.getElementById('voice-parsed');
+  const confirmBtn = document.getElementById('voice-confirm');
+
+  recognition = initRecognition();
+  if(!recognition) return;
+
+  btn.classList.add('listening');
+  icon.textContent = '🔴';
+  label.textContent = 'กำลังฟัง...';
+  resultBox.style.display = 'none';
+  voiceParsed = null;
+
+  recognition.onresult = (e) => {
+    let interim = '';
+    let final = '';
+    for(let i = e.resultIndex; i < e.results.length; i++){
+      if(e.results[i].isFinal) final += e.results[i][0].transcript;
+      else interim += e.results[i][0].transcript;
+    }
+    const txt = final || interim;
+    textEl.textContent = '🗣️ "' + txt + '"';
+    if(final){
+      voiceParsed = parseVoice(final);
+      if(voiceParsed){
+        parsedEl.innerHTML = voiceParsed.summary;
+        confirmBtn.style.display = '';
+      } else {
+        parsedEl.textContent = '⚠️ ไม่เข้าใจ ลองพูดใหม่ เช่น "ปกติ สามพัน"';
+        confirmBtn.style.display = 'none';
+      }
+      resultBox.style.display = '';
+    }
+  };
+
+  recognition.onerror = (e) => {
+    resetVoiceBtn();
+    if(e.error !== 'no-speech') showToast('⚠️ ฟังไม่ได้: ' + e.error);
+  };
+
+  recognition.onend = () => resetVoiceBtn();
+  recognition.start();
+}
+
+function stopVoice(){
+  if(recognition){ try{ recognition.stop(); }catch(e){} }
+}
+
+function resetVoiceBtn(){
+  const btn = document.getElementById('voice-btn');
+  const icon = document.getElementById('voice-icon');
+  const label = document.getElementById('voice-label');
+  btn.classList.remove('listening');
+  icon.textContent = '🎤';
+  label.textContent = 'กดค้างเพื่อพูด';
+}
+
+function parseVoice(text){
+  const t = text.toLowerCase().trim();
+
+  // ── ประเภทเคส ──
+  let type = 'normal';
+  if(/แพ็ก|แพค|เหมา|package/i.test(t)) type = 'package';
+  else if(/ออนคอล|on.?call|เวร|นอกเวลา/i.test(t)) type = 'oncall';
+  else if(/อื่น|other/i.test(t)) type = 'other';
+
+  // ── จำนวนเงิน — รองรับทั้งตัวเลขอารบิก ไทย และคำ ──
+  const thaiNums = {'ศูนย์':0,'หนึ่ง':1,'สอง':2,'สาม':3,'สี่':4,'ห้า':5,'หก':6,'เจ็ด':7,'แปด':8,'เก้า':9};
+  const thaiMult = {'สิบ':10,'ร้อย':100,'พัน':1000,'หมื่น':10000,'แสน':100000,'ล้าน':1000000};
+
+  let amount = 0;
+
+  // ลองหาตัวเลขอารบิก
+  const numMatch = t.match(/(\d[\d,]*)/);
+  if(numMatch){
+    amount = parseInt(numMatch[1].replace(/,/g,''));
+  }
+
+  // ถ้าไม่เจอตัวเลข ลอง parse คำไทย
+  if(!amount){
+    // pattern: X พัน Y ร้อย
+    let tmp = t;
+    let total = 0;
+    for(const [word, val] of Object.entries(thaiMult)){
+      const re = new RegExp('(\\d+|' + Object.keys(thaiNums).join('|') + ')\\s*' + word);
+      const m = tmp.match(re);
+      if(m){
+        const n = thaiNums[m[1]] !== undefined ? thaiNums[m[1]] : parseInt(m[1]) || 1;
+        total += n * val;
+        tmp = tmp.replace(m[0],'');
+      } else if(tmp.includes(word)){
+        total += val; // "พัน" โดยไม่มีตัวนำหน้า = 1 พัน
+        tmp = tmp.replace(word,'');
+      }
+    }
+    if(total > 0) amount = total;
+  }
+
+  if(!amount) return null;
+
+  // ── ค่าเดินทาง (optional) ──
+  let travel = 0;
+  if(type === 'oncall') travel = 2000;
+  const travelMatch = t.match(/เดินทาง\s*(\d+)/);
+  if(travelMatch) travel = parseInt(travelMatch[1]);
+
+  // ── หมายเหตุ ──
+  const noteMatch = t.match(/หมาย?เหตุ[:\s]*([฀-๿\w]+)/);
+  const note = noteMatch ? noteMatch[1] : '';
+
+  // ── วันที่ = วันนี้ ──
+  const today = new Date().toISOString().split('T')[0];
+
+  const typeName = {normal:'🩺 ปกติ', package:'📦 แพ็กเกจ', oncall:'🌙 ออนคอล', other:'📝 อื่นๆ'}[type];
+  const total = amount + travel;
+  const summary = `${typeName} &nbsp;|&nbsp; ฿${amount.toLocaleString()}` +
+    (travel ? ` + เดินทาง ฿${travel.toLocaleString()}` : '') +
+    ` = <strong style="color:var(--mint)">฿${total.toLocaleString()}</strong>` +
+    (note ? `<br>📝 ${note}` : '');
+
+  return { type, amount, travel, note, date: today, total, summary };
+}
+
+function confirmVoice(){
+  if(!voiceParsed) return;
+  const { type, amount, travel, note, date } = voiceParsed;
+
+  // set form แล้วเรียก addCase
+  activeType = type;
+  document.querySelectorAll('.tgl-btn').forEach(b=>{
+    b.className='tgl-btn'+(b.dataset.type===type?' sel-'+type:'');
+  });
+  document.getElementById('f-amount').value = amount;
+  document.getElementById('f-date').value = date;
+  document.getElementById('f-note').value = note;
+
+  addCase();
+  cancelVoice();
+}
+
+function cancelVoice(){
+  document.getElementById('voice-result').style.display = 'none';
+  voiceParsed = null;
+  document.getElementById('voice-confirm').style.display = 'none';
+}
 </script>
