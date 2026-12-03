@@ -1183,22 +1183,22 @@ function parseThaiDate(str){
     'ก.ค':7,'ส.ค':8,'ก.ย':9,'ต.ค':10,'พ.ย':11,'ธ.ค':12
   };
   const s = str.replace(/\s/g,'');
-  const m = s.match(/^(\d{1,2})([฀-๿.]+?)(\d{2,4})?$/);
+  // จับ: ตัวเลข 1-2 หลัก + ชื่อเดือนไทย + ปี (optional)
+  const m = s.match(/^(\d{1,2})(มค|กพ|มีค|เมย|พค|มิย|กค|สค|กย|ตค|พย|ธค|ม\.ค|ก\.พ|มี\.ค|เม\.ย|พ\.ค|มิ\.ย|ก\.ค|ส\.ค|ก\.ย|ต\.ค|พ\.ย|ธ\.ค)(\d{2,4})?$/);
   if(!m) return null;
   const day = parseInt(m[1]);
-  const monthKey = Object.keys(monthMap).find(k => m[2].startsWith(k));
-  if(!monthKey) return null;
-  const month = monthMap[monthKey];
+  const month = monthMap[m[2]];
+  if(!month) return null;
   let year = new Date().getFullYear();
   if(m[3]){
     let y = parseInt(m[3]);
-    if(y < 100) y += (y > 70 ? 1900 : 2000); // AD
+    if(y < 100) y += (y > 70 ? 1900 : 2000);
     if(y > 2400) y -= 543; // พ.ศ. → ค.ศ.
     year = y;
   }
-  const d = new Date(year, month-1, day);
-  if(isNaN(d)) return null;
-  return d.toISOString().split('T')[0];
+  // สร้างวันที่โดยไม่ผ่าน timezone (ใช้ local date string ตรงๆ)
+  const pad = n => String(n).padStart(2,'0');
+  return `${year}-${pad(month)}-${pad(day)}`;
 }
 
 // detect ประเภทจากข้อความ (ถ้าไม่มี keyword = ปกติ)
@@ -1295,8 +1295,9 @@ function renderPastePreview(){
 function confirmPaste(){
   if(!pasteResults.length) return;
   let count = 0;
+  const base = Date.now();
   for(const r of pasteResults){
-    const c = { id: Date.now() + count, date: r.date, type: r.type,
+    const c = { id: base + count, date: r.date, type: r.type,
       amount: r.amount, travel: r.travel, note: r.note, total: r.total,
       createdAt: new Date().toISOString() };
     cases.push(c);
