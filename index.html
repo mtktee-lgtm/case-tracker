@@ -276,6 +276,28 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
 @keyframes pulse{0%,100%{box-shadow:0 0 0 6px rgba(232,96,122,0.25)}50%{box-shadow:0 0 0 12px rgba(232,96,122,0.1)}}
 .voice-result{background:var(--bg2);border-radius:12px;padding:14px;margin-top:12px;border:1px solid var(--border2)}
 
+/* ── PASTE IMPORT ── */
+.paste-textarea {
+  width:100%;box-sizing:border-box;
+  min-height:120px;padding:12px;
+  border:2px solid var(--border2);border-radius:12px;
+  background:var(--bg2);color:var(--fg);
+  font-family:'Prompt','Noto Sans Thai',sans-serif;
+  font-size:14px;line-height:1.6;resize:vertical;
+  transition:border-color 0.15s;
+}
+.paste-textarea:focus{outline:none;border-color:var(--lilac)}
+.paste-preview-item{
+  display:flex;align-items:flex-start;gap:8px;
+  padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;
+}
+.paste-preview-item:last-child{border-bottom:none}
+.paste-type-badge{
+  padding:2px 8px;border-radius:20px;font-size:11px;font-weight:500;
+  flex-shrink:0;margin-top:1px;
+}
+.paste-err{color:var(--rose);font-size:13px;padding:6px 0}
+
 /* ── STAT ITEMS ── */
 .stat-item {
   display:flex;justify-content:space-between;align-items:center;
@@ -485,6 +507,28 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
       <div class="btn-row" style="margin-top:10px">
         <button class="btn btn-primary" id="voice-confirm" onclick="confirmVoice()" style="display:none">✅ บันทึกเลย</button>
         <button class="btn btn-sec" onclick="cancelVoice()">ยกเลิก</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PASTE IMPORT CARD -->
+  <div class="card">
+    <div class="card-title"><span class="card-title-icon">📋</span> วางข้อความหลายเคส</div>
+    <p style="font-size:13px;color:var(--fg2);margin-bottom:10px">วางข้อมูลเคสทีละหลายรายการ รองรับ format เช่น<br>
+      <code style="font-size:12px;color:var(--lilac-dk);background:var(--lilac-lt);padding:2px 6px;border-radius:4px">1ธค</code> แล้วแต่ละบรรทัด
+      <code style="font-size:12px;color:var(--rose-dk);background:var(--rose-lt);padding:2px 6px;border-radius:4px">- TAH 18000</code>
+    </p>
+    <textarea id="paste-input" class="paste-textarea" placeholder="ตัวอย่าง:&#10;1ธค&#10;- TAH 18000&#10;- open cystec 22950&#10;- colono 3500&#10;&#10;2ธค&#10;- เวร 6000&#10;- แพ็กเกจ 15000"></textarea>
+    <div class="btn-row" style="margin-top:10px">
+      <button class="btn btn-primary" onclick="parsePaste()" style="flex:1">🔍 วิเคราะห์</button>
+      <button class="btn btn-sec" onclick="clearPaste()">ล้าง</button>
+    </div>
+    <div id="paste-preview" style="display:none;margin-top:12px">
+      <div style="font-size:13px;font-weight:500;color:var(--fg2);margin-bottom:8px" id="paste-summary"></div>
+      <div id="paste-items"></div>
+      <div class="btn-row" style="margin-top:12px">
+        <button class="btn btn-primary" onclick="confirmPaste()" style="flex:1;background:var(--mint);border-color:var(--mint)">✅ บันทึกทั้งหมด</button>
+        <button class="btn btn-sec" onclick="clearPaste()">ยกเลิก</button>
       </div>
     </div>
   </div>
@@ -1123,5 +1167,150 @@ function cancelVoice(){
   document.getElementById('voice-result').style.display = 'none';
   voiceParsed = null;
   document.getElementById('voice-confirm').style.display = 'none';
+}
+
+/* ══════════════════════════════════════
+   PASTE IMPORT — วางข้อความหลายเคส
+══════════════════════════════════════ */
+let pasteResults = [];
+
+// แปลงวันที่ไทย เช่น "1ธค", "15มค65", "31 ธค"
+function parseThaiDate(str){
+  const monthMap = {
+    'มค':1,'กพ':2,'มีค':3,'เมย':4,'พค':5,'มิย':6,
+    'กค':7,'สค':8,'กย':9,'ตค':10,'พย':11,'ธค':12,
+    'ม.ค':1,'ก.พ':2,'มี.ค':3,'เม.ย':4,'พ.ค':5,'มิ.ย':6,
+    'ก.ค':7,'ส.ค':8,'ก.ย':9,'ต.ค':10,'พ.ย':11,'ธ.ค':12
+  };
+  const s = str.replace(/\s/g,'');
+  const m = s.match(/^(\d{1,2})([฀-๿.]+?)(\d{2,4})?$/);
+  if(!m) return null;
+  const day = parseInt(m[1]);
+  const monthKey = Object.keys(monthMap).find(k => m[2].startsWith(k));
+  if(!monthKey) return null;
+  const month = monthMap[monthKey];
+  let year = new Date().getFullYear();
+  if(m[3]){
+    let y = parseInt(m[3]);
+    if(y < 100) y += (y > 70 ? 1900 : 2000); // AD
+    if(y > 2400) y -= 543; // พ.ศ. → ค.ศ.
+    year = y;
+  }
+  const d = new Date(year, month-1, day);
+  if(isNaN(d)) return null;
+  return d.toISOString().split('T')[0];
+}
+
+// detect ประเภทจากข้อความ (ถ้าไม่มี keyword = ปกติ)
+function detectType(text){
+  const t = text.toLowerCase();
+  if(/แพ็ก|แพค|เหมา|package/i.test(t)) return 'package';
+  if(/ออนคอล|on.?call|เวร|นอกเวลา/i.test(t)) return 'oncall';
+  if(/อื่น|other/i.test(t)) return 'other';
+  return 'normal';
+}
+
+// ดึงตัวเลขท้ายสุดในบรรทัด
+function extractAmount(text){
+  const matches = text.match(/(\d[\d,]*)/g);
+  if(!matches) return 0;
+  // เอาตัวเลขก้อนสุดท้าย (มักเป็นราคา)
+  const last = matches[matches.length - 1].replace(/,/g,'');
+  return parseInt(last) || 0;
+}
+
+function parsePaste(){
+  const raw = document.getElementById('paste-input').value.trim();
+  if(!raw){ showToast('⚠️ ยังไม่ได้วางข้อความ'); return; }
+
+  pasteResults = [];
+  const lines = raw.split('\n');
+  let currentDate = new Date().toISOString().split('T')[0]; // default = วันนี้
+
+  for(let line of lines){
+    const trimmed = line.trim();
+    if(!trimmed) continue;
+
+    // บรรทัดวันที่ — ไม่ขึ้นต้นด้วย - และมีตัวอักษรไทย
+    if(!trimmed.startsWith('-') && /[฀-๿]/.test(trimmed)){
+      const parsed = parseThaiDate(trimmed);
+      if(parsed){ currentDate = parsed; continue; }
+    }
+
+    // บรรทัดเคส — ขึ้นต้นด้วย - หรือมีตัวเลข
+    const caseLine = trimmed.replace(/^[-•*]\s*/, '');
+    if(!caseLine) continue;
+
+    const amount = extractAmount(caseLine);
+    if(!amount) continue; // ไม่มีตัวเลข = ข้ามไป
+
+    const type = detectType(caseLine);
+    const travel = type === 'oncall' ? 2000 : 0;
+
+    // หมายเหตุ = ข้อความที่ไม่ใช่ตัวเลข ตัดหน้า-หลัง
+    const noteRaw = caseLine.replace(/\d[\d,]*/g,'').replace(/[-•*]/g,'').trim();
+    const note = noteRaw.replace(/\s+/g,' ').trim();
+
+    pasteResults.push({ type, amount, travel, note, date: currentDate, total: amount + travel });
+  }
+
+  renderPastePreview();
+}
+
+function renderPastePreview(){
+  const preview = document.getElementById('paste-preview');
+  const itemsEl = document.getElementById('paste-items');
+  const summaryEl = document.getElementById('paste-summary');
+
+  if(!pasteResults.length){
+    showToast('⚠️ ไม่พบเคสในข้อความ'); return;
+  }
+
+  const typeInfo = {
+    normal:  { label:'ปกติ',    cls:'var(--rose-lt)',  color:'var(--rose-dk)'  },
+    package: { label:'แพ็กเกจ', cls:'var(--lilac-lt)', color:'var(--lilac-dk)' },
+    oncall:  { label:'ออนคอล',  cls:'var(--peach-lt)', color:'var(--peach-dk)' },
+    other:   { label:'อื่นๆ',   cls:'var(--gold-lt)',  color:'var(--gold-dk)'  },
+  };
+
+  const grandTotal = pasteResults.reduce((s,r)=>s+r.total,0);
+  summaryEl.textContent = `พบ ${pasteResults.length} เคส รวม ฿${grandTotal.toLocaleString()}`;
+
+  itemsEl.innerHTML = pasteResults.map((r,i) => {
+    const ti = typeInfo[r.type];
+    const dateLabel = r.date.slice(5).replace('-','/'); // MM/DD
+    return `<div class="paste-preview-item">
+      <span class="paste-type-badge" style="background:${ti.cls};color:${ti.color}">${ti.label}</span>
+      <div style="flex:1;min-width:0">
+        <div style="color:var(--fg);line-height:1.4">${r.note || '—'}</div>
+        <div style="color:var(--fg3);font-size:11px">${dateLabel} · ฿${r.amount.toLocaleString()}${r.travel ? ` + เดินทาง ฿${r.travel.toLocaleString()}` : ''}</div>
+      </div>
+      <div style="color:var(--mint);font-weight:500;flex-shrink:0">฿${r.total.toLocaleString()}</div>
+    </div>`;
+  }).join('');
+
+  preview.style.display = 'block';
+}
+
+function confirmPaste(){
+  if(!pasteResults.length) return;
+  let count = 0;
+  for(const r of pasteResults){
+    const c = { id: Date.now() + count, date: r.date, type: r.type,
+      amount: r.amount, travel: r.travel, note: r.note, total: r.total,
+      createdAt: new Date().toISOString() };
+    cases.push(c);
+    count++;
+  }
+  saveCases();
+  showToast(`✅ บันทึก ${count} เคสแล้ว!`);
+  clearPaste();
+  renderAll();
+}
+
+function clearPaste(){
+  document.getElementById('paste-input').value = '';
+  document.getElementById('paste-preview').style.display = 'none';
+  pasteResults = [];
 }
 </script>
