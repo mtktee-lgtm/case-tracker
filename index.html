@@ -488,9 +488,16 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
   <div class="section-hero">
     <div class="section-hero-icon">✍️</div>
     <div class="section-hero-text">
-      <h2>บันทึกเคสใหม่</h2>
-      <p>พูดหรือกรอกเองก็ได้</p>
+      <h2>เพิ่มเคสใหม่</h2>
+      <p>เลือกวิธีบันทึกด้านล่าง</p>
     </div>
+  </div>
+
+  <!-- SECTION A: ทีละเคส -->
+  <div style="display:flex;align-items:center;gap:10px;margin:4px 0 2px">
+    <div style="flex:1;height:1px;background:var(--border2)"></div>
+    <span style="font-size:12px;color:var(--fg3);white-space:nowrap;letter-spacing:0.5px">📌 บันทึกทีละเคส</span>
+    <div style="flex:1;height:1px;background:var(--border2)"></div>
   </div>
 
   <!-- VOICE INPUT CARD -->
@@ -509,6 +516,13 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
         <button class="btn btn-sec" onclick="cancelVoice()">ยกเลิก</button>
       </div>
     </div>
+  </div>
+
+  <!-- SECTION B: หลายเคสพร้อมกัน -->
+  <div style="display:flex;align-items:center;gap:10px;margin:12px 0 2px">
+    <div style="flex:1;height:1px;background:var(--border2)"></div>
+    <span style="font-size:12px;color:var(--fg3);white-space:nowrap;letter-spacing:0.5px">📋 บันทึกหลายเคสพร้อมกัน</span>
+    <div style="flex:1;height:1px;background:var(--border2)"></div>
   </div>
 
   <!-- PASTE IMPORT CARD -->
@@ -533,6 +547,7 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
     </div>
   </div>
 
+  <!-- SECTION A continued: กรอกเอง -->
   <div class="card">
     <div class="card-title"><span class="card-title-icon">🏷️</span> ประเภทเคส</div>
     <div class="type-grid" id="type-toggle">
@@ -1293,20 +1308,23 @@ function renderPastePreview(){
 }
 
 function confirmPaste(){
-  if(!pasteResults.length) return;
+  if(!pasteResults.length){ showToast('⚠️ ไม่มีเคส กรุณากด วิเคราะห์ ก่อน'); return; }
   let count = 0;
   const base = Date.now();
   for(const r of pasteResults){
     const c = { id: base + count, date: r.date, type: r.type,
-      amount: r.amount, travel: r.travel, note: r.note, total: r.total,
+      amount: r.amount, travel: r.travel, note: r.note, totalAmount: r.total,
       createdAt: new Date().toISOString() };
     cases.push(c);
     count++;
   }
-  saveCases();
+  save();
   showToast(`✅ บันทึก ${count} เคสแล้ว!`);
   clearPaste();
-  renderAll();
+  renderOverview();
+  renderHistory();
+  renderDaily();
+  updateHeader();
 }
 
 function clearPaste(){
