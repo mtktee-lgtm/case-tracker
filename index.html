@@ -513,8 +513,8 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
   <!-- VOICE INPUT CARD -->
   <div class="card voice-card">
     <div class="card-title"><span class="card-title-icon">🎤</span> พูดบันทึกเคส</div>
-    <p style="font-size:14px;color:var(--fg2);margin-bottom:12px">กดค้างแล้วพูด เช่น <em style="color:var(--rose)">"ปกติ สามพัน"</em> หรือ <em style="color:var(--lilac)">"ออนคอล หกพัน"</em></p>
-    <button id="voice-btn" class="btn-voice" onpointerdown="startVoice()" onpointerup="stopVoice()" onpointercancel="stopVoice()">
+    <p style="font-size:14px;color:var(--fg2);margin-bottom:12px">กดเพื่อเริ่มฟัง แล้วกดอีกทีเพื่อหยุด เช่น <em style="color:var(--rose)">"ปกติ สามพัน"</em> หรือ <em style="color:var(--lilac)">"ออนคอล หกพัน"</em></p>
+    <button id="voice-btn" class="btn-voice" onclick="toggleVoice()">
       <span id="voice-icon">🎤</span>
       <span id="voice-label">กดค้างเพื่อพูด</span>
     </button>
@@ -1037,6 +1037,7 @@ renderDaily();
 // ── VOICE INPUT ──
 let recognition = null;
 let voiceParsed = null;
+let voiceListening = false;
 
 function initRecognition(){
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -1047,6 +1048,16 @@ function initRecognition(){
   r.interimResults = true;
   r.maxAlternatives = 3;
   return r;
+}
+
+function toggleVoice(){
+  if(voiceListening){
+    // กดครั้งที่ 2 = หยุด
+    voiceListening = false;
+    if(recognition){ try{ recognition.stop(); }catch(e){} }
+  } else {
+    startVoice();
+  }
 }
 
 function startVoice(){
@@ -1062,9 +1073,10 @@ function startVoice(){
   if(!recognition) recognition = initRecognition();
   if(!recognition) return;
 
+  voiceListening = true;
   btn.classList.add('listening');
   icon.textContent = '🔴';
-  label.textContent = 'กำลังฟัง...';
+  label.textContent = 'กำลังฟัง... (กดอีกทีเพื่อหยุด)';
   resultBox.style.display = 'none';
   voiceParsed = null;
 
@@ -1091,24 +1103,22 @@ function startVoice(){
   };
 
   recognition.onerror = (e) => {
+    voiceListening = false;
     resetVoiceBtn();
     if(e.error === 'not-allowed'){
       showToast('⚠️ ไม่ได้รับอนุญาตไมค์');
-      recognition = null; // สร้างใหม่ครั้งหน้า
+      recognition = null;
     } else if(e.error !== 'no-speech' && e.error !== 'aborted'){
       showToast('⚠️ ฟังไม่ได้: ' + e.error);
       recognition = null;
     }
   };
 
-  recognition.onend = () => resetVoiceBtn();
+  recognition.onend = () => {
+    voiceListening = false;
+    resetVoiceBtn();
+  };
   recognition.start();
-}
-
-function stopVoice(){
-  if(recognition){
-    try{ recognition.stop(); }catch(e){}
-  }
 }
 
 function resetVoiceBtn(){
