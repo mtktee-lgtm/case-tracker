@@ -193,7 +193,9 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
   font-family:'Prompt','Noto Sans Thai',sans-serif;
   transition:all 0.15s;
   min-height:86px;
+  -webkit-tap-highlight-color:transparent;
 }
+.tgl-btn:active{transform:scale(0.93);opacity:0.85}
 .tgl-btn .type-emoji{font-size:28px;display:block;margin-bottom:6px}
 .tgl-btn.sel-normal{background:var(--mint-lt);color:var(--mint-dk);border-color:var(--mint)}
 .tgl-btn.sel-package{background:var(--gold-lt);color:var(--gold-dk);border-color:var(--gold)}
@@ -209,14 +211,16 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
   flex:1;padding:20px;border-radius:14px;border:none;
   font-size:20px;font-weight:500;cursor:pointer;
   font-family:'Prompt','Noto Sans Thai',sans-serif;
-  transition:opacity 0.15s;
+  transition:transform 0.1s,opacity 0.1s,box-shadow 0.1s;
   min-height:64px;
+  -webkit-tap-highlight-color:transparent;
 }
-.btn:active{opacity:0.8}
+.btn:active{transform:scale(0.96);opacity:0.85}
 .btn-primary {
   background:linear-gradient(135deg,#E8607A,#D4517A);
   color:#fff;box-shadow:0 4px 12px rgba(232,96,122,0.35);
 }
+.btn-primary:active{box-shadow:0 2px 6px rgba(232,96,122,0.2)}
 .btn-sec{background:var(--bg2);color:var(--fg2);border:1px solid var(--border2)}
 
 /* ── FILTER ROW ── */
@@ -227,7 +231,9 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
   font-size:16px;cursor:pointer;color:var(--fg2);
   font-family:'Prompt','Noto Sans Thai',sans-serif;transition:all 0.15s;
   min-height:50px;
+  -webkit-tap-highlight-color:transparent;
 }
+.filter-btn:active{transform:scale(0.95)}
 .filter-btn.active{background:var(--rose-lt);color:var(--rose-dk);border-color:var(--rose)}
 
 /* ── CASE LIST ── */
@@ -255,8 +261,12 @@ header h1{font-family:'Prompt','Noto Sans Thai',sans-serif;font-size:18px;font-w
   font-size:17px;cursor:pointer;color:var(--fg2);
   font-family:'Prompt','Noto Sans Thai',sans-serif;
   min-height:56px;
+  transition:transform 0.1s,background 0.1s;
+  -webkit-tap-highlight-color:transparent;
 }
+.act-btn:active{transform:scale(0.94);background:var(--bg2)}
 .act-btn.danger{color:var(--rose-dk);border-color:var(--rose-lt)}
+.act-btn.danger:active{background:var(--rose-lt)}
 
 /* ── VOICE ── */
 .voice-card{}
@@ -847,7 +857,13 @@ function addCase(){
 }
 
 function deleteCase(id){
-  cases=cases.filter(c=>c.id!==id);save();renderHistory();renderOverview();updateHeader();
+  // ลบ DOM item ทันทีก่อน re-render (iOS ไม่ lag)
+  const btn = event.target;
+  const item = btn.closest('.case-item');
+  if(item){ item.style.opacity='0'; item.style.transition='opacity 0.15s'; }
+  cases=cases.filter(c=>c.id!==id);
+  save();
+  setTimeout(()=>{ renderDaily();renderHistory();renderOverview();updateHeader(); }, 150);
 }
 
 function changeMonth(d){viewMonth.setMonth(viewMonth.getMonth()+d);renderOverview();renderHistory();}
@@ -1340,3 +1356,4 @@ function clearPaste(){
   pasteResults = [];
 }
 </script>
+
