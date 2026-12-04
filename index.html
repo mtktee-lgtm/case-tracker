@@ -1083,7 +1083,14 @@ function startVoice(){
 }
 
 function stopVoice(){
-  if(recognition){ try{ recognition.stop(); }catch(e){} }
+  if(recognition){
+    try{ recognition.stop(); }catch(e){}
+    // iOS: abort แล้วทิ้งทันที ให้สร้างใหม่ครั้งต่อไป
+    recognition.onresult = null;
+    recognition.onerror = null;
+    recognition.onend = null;
+    recognition = null;
+  }
 }
 
 function resetVoiceBtn(){
