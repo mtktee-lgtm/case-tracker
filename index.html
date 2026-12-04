@@ -1058,7 +1058,8 @@ function startVoice(){
   const parsedEl = document.getElementById('voice-parsed');
   const confirmBtn = document.getElementById('voice-confirm');
 
-  recognition = initRecognition();
+  // reuse object เดิมถ้ามี ไม่ต้องขออนุญาตไมค์ซ้ำ
+  if(!recognition) recognition = initRecognition();
   if(!recognition) return;
 
   btn.classList.add('listening');
@@ -1091,7 +1092,13 @@ function startVoice(){
 
   recognition.onerror = (e) => {
     resetVoiceBtn();
-    if(e.error !== 'no-speech') showToast('⚠️ ฟังไม่ได้: ' + e.error);
+    if(e.error === 'not-allowed'){
+      showToast('⚠️ ไม่ได้รับอนุญาตไมค์');
+      recognition = null; // สร้างใหม่ครั้งหน้า
+    } else if(e.error !== 'no-speech' && e.error !== 'aborted'){
+      showToast('⚠️ ฟังไม่ได้: ' + e.error);
+      recognition = null;
+    }
   };
 
   recognition.onend = () => resetVoiceBtn();
@@ -1101,11 +1108,6 @@ function startVoice(){
 function stopVoice(){
   if(recognition){
     try{ recognition.stop(); }catch(e){}
-    // iOS: abort แล้วทิ้งทันที ให้สร้างใหม่ครั้งต่อไป
-    recognition.onresult = null;
-    recognition.onerror = null;
-    recognition.onend = null;
-    recognition = null;
   }
 }
 
@@ -1356,4 +1358,3 @@ function clearPaste(){
   pasteResults = [];
 }
 </script>
-
