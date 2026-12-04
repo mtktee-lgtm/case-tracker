@@ -1116,6 +1116,7 @@ function startVoice(){
 
   recognition.onend = () => {
     voiceListening = false;
+    recognition = null; // iOS ต้องสร้างใหม่ทุกรอบ แต่ไม่ถามอนุญาตซ้ำ
     resetVoiceBtn();
   };
   recognition.start();
